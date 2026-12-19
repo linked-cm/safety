@@ -75,7 +75,7 @@
     }
   },
   "dependencies": {
-    "@_linked/core": "^2.46.0",
+    "@_linked/core": "^5.0.0",
     "@_linked/xsd": "^1.4.4"
   },
   "devDependencies": {
