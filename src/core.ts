@@ -26,6 +26,10 @@ export const idOf = (value: unknown): string => {
   return String(record.id ?? record.uri ?? record.value ?? '');
 };
 
+/** The store returns dates as `Date`; this package's results carry ISO strings. */
+export const isoDate = (value?: string | Date | null): string | undefined =>
+  value ? new Date(value).toISOString() : undefined;
+
 export interface SafetySets {
   /** Subjects hidden in both directions when either party initiated a block. */
   blocked: Set<string>;
@@ -207,7 +211,7 @@ export async function createReport(
     ...(normalizedInput.detail?.trim()
       ? { detail: normalizedInput.detail.trim() }
       : {}),
-    createdAt: new Date().toISOString(),
+    createdAt: new Date(),
     reportStatus: 'open',
     ...(childSafety ? { legalHold: true } : {}),
   } as any);
@@ -246,7 +250,7 @@ export async function updateReportStatus(
     ...(input.resolvedById ? { resolvedBy: { id: input.resolvedById } } : {}),
     ...(input.resolution ? { resolution: input.resolution } : {}),
     ...(['actioned', 'dismissed'].includes(input.status)
-      ? { resolvedAt: new Date().toISOString() }
+      ? { resolvedAt: new Date() }
       : {}),
   } as any).for({ id: input.reportId });
 }
@@ -280,7 +284,7 @@ export async function createBlock(
   const block = await SafetyBlockShape.create({
     blockedBy: { id: blockerId },
     blocked: { id: blockedId },
-    createdAt: new Date().toISOString(),
+    createdAt: new Date(),
     active: true,
   } as any);
   await hooks.afterBlock?.({ blockerId, blockedId, blockId: block.id });
@@ -332,8 +336,8 @@ export async function muteSubject(
   const mute = await SafetyMuteShape.create({
     mutedBy: { id: viewerId },
     muted: { id: subjectId },
-    createdAt: new Date().toISOString(),
-    ...(until ? { until: until.toISOString() } : {}),
+    createdAt: new Date(),
+    ...(until ? { until } : {}),
     active: true,
   } as any);
   return mute.id;
@@ -363,7 +367,7 @@ export async function muteContentLabel(
   const mute = await ContentMuteShape.create({
     mutedBy: { id: viewerId },
     mutedLabel: label,
-    createdAt: new Date().toISOString(),
+    createdAt: new Date(),
     active: true,
   } as any);
   return mute.id;
@@ -412,8 +416,8 @@ export function activeSafetyRestrictions(
       scope: row.scope as RestrictionScope,
       reason: row.reasonCode as ReportReason,
       source: row.restrictionSource as RestrictionSource,
-      ...(row.createdAt ? { createdAt: row.createdAt } : {}),
-      ...(row.expiresAt ? { expiresAt: row.expiresAt } : {}),
+      ...(row.createdAt ? { createdAt: isoDate(row.createdAt) } : {}),
+      ...(row.expiresAt ? { expiresAt: isoDate(row.expiresAt) } : {}),
     }))
     .filter((row) => Boolean(row.id && row.scope && row.reason && row.source));
 }
@@ -462,8 +466,8 @@ export async function createRestriction(input: {
     status: 'active',
     reasonCode: canonicalReportReason(input.reason),
     restrictionSource: input.source,
-    createdAt: new Date().toISOString(),
-    ...(input.expiresAt ? { expiresAt: input.expiresAt.toISOString() } : {}),
+    createdAt: new Date(),
+    ...(input.expiresAt ? { expiresAt: input.expiresAt } : {}),
   } as any);
   return restriction.id;
 }
@@ -477,7 +481,7 @@ export async function liftRestriction(
   await SafetyRestrictionShape.update({
     status: 'lifted',
     resolvedBy: { id: resolvedById },
-    resolvedAt: new Date().toISOString(),
+    resolvedAt: new Date(),
   } as any).for({ id: restrictionId });
 }
 
@@ -559,8 +563,8 @@ export function normalizeSafetyReports(
         ...(row.detail ? { detail: row.detail } : {}),
         ...(row.inPersonIncident ? { inPersonIncident: true } : {}),
         ...(row.legalHold ? { legalHold: true } : {}),
-        ...(row.createdAt ? { createdAt: row.createdAt } : {}),
-        ...(row.resolvedAt ? { resolvedAt: row.resolvedAt } : {}),
+        ...(row.createdAt ? { createdAt: isoDate(row.createdAt) } : {}),
+        ...(row.resolvedAt ? { resolvedAt: isoDate(row.resolvedAt) } : {}),
         ...(idOf(row.resolvedBy) ? { resolvedById: idOf(row.resolvedBy) } : {}),
         ...(row.resolution
           ? { resolution: row.resolution as ReportResolution }
@@ -647,7 +651,7 @@ export async function listViewerSafety(
       .map((item) => ({
         id: idOf(item),
         subjectId: idOf(item.blocked),
-        createdAt: item.createdAt,
+        createdAt: isoDate(item.createdAt),
         ...(item.avoidFutureInteraction
           ? { avoidFutureInteraction: true }
           : {}),
@@ -662,8 +666,8 @@ export async function listViewerSafety(
       .map((item) => ({
         id: idOf(item),
         subjectId: idOf(item.muted),
-        until: item.until,
-        createdAt: item.createdAt,
+        until: isoDate(item.until),
+        createdAt: isoDate(item.createdAt),
       })),
     reports: reports
       .filter((item) => idOf(item.reportedBy) === viewerId)
@@ -674,7 +678,7 @@ export async function listViewerSafety(
         reason: item.reasonCode,
         status: item.reportStatus,
         resolution: item.resolution,
-        createdAt: item.createdAt,
+        createdAt: isoDate(item.createdAt),
       })),
     contentMutes: contentMutes
       .filter(
@@ -683,7 +687,7 @@ export async function listViewerSafety(
       .map((item) => ({
         id: idOf(item),
         label: item.mutedLabel,
-        createdAt: item.createdAt,
+        createdAt: isoDate(item.createdAt),
       })),
   };
 }
