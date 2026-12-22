@@ -84,10 +84,14 @@ stale. Import the terms as a namespace:
 
 ```ts
 import * as safety from '@linked.cm/safety/ontologies/safety';
-import { ns, loadData } from '@linked.cm/safety/ontologies/safety.data';
+import { createNameSpace } from '@_linked/core/utils/NameSpace';
 
 safety.reportStatus; // {id: 'https://linked.cm/ont/safety/reportStatus'}
+const ns = createNameSpace('https://linked.cm/ont/safety/');
 ```
+
+The package registers the ontology from `src/ontologies/index.ts` and adds no prefix. An app maps
+`safety`, the suggested prefix, in its own prefix map (`linked prefixes`).
 
 The closed value sets (`REPORT_REASONS`, `REPORT_STATUSES`, …), their types and
 `canonicalReportReason` are in `@linked.cm/safety/values` and the package root.

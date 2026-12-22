@@ -7,7 +7,7 @@ const registration = linkedPackage(safetyPackageName, { baseUri: safetyPackageBa
 
 export const {
   getPackageShape,
-  linkedOntology,
+  registerOntologies,
   linkedShape,
   linkedUtil,
   packageExports,
