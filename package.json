@@ -1,6 +1,6 @@
 {
   "name": "@linked.cm/safety",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Portable LINKED safety records and core operations for reporting, blocking, muting, moderation, and visibility filtering.",
   "linked": {
     "kind": "library"
