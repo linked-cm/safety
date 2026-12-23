@@ -1,4 +1,4 @@
-import '../ontologies/safety.register.js';
+import '../ontologies/index.js';
 import './SafetyReport.js';
 import './SafetyBlock.js';
 import './SafetyMute.js';

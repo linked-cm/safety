@@ -2,11 +2,14 @@
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix vann: <http://purl.org/vocab/vann/> .
 
 safety:
     a owl:Ontology ;
     dcterms:description "Portable LINKED safety records and core operations for reporting, blocking, muting, moderation, and visibility filtering."@en ;
-    dcterms:title "Linked safety"@en .
+    dcterms:title "Linked safety"@en ;
+    vann:preferredNamespacePrefix "safety" ;
+    vann:preferredNamespaceUri "https://linked.cm/ont/safety/" .
 
 safety:ContentMute
     a owl:Class ;

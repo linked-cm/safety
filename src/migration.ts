@@ -1,6 +1,6 @@
 import { canonicalReportReason, type ReportResolution, type ReportStatus, type ReportTargetKind } from './values.js';
 import { ContentMuteShape, SafetyBlockShape, SafetyMuteShape, SafetyReportShape } from './shapes.js';
-import { idOf } from './core.js';
+import { idOf, isoDate } from './core.js';
 
 /** Plain-row input lets a host migrate from any legacy ontology without importing it here. */
 export interface LegacySafetySnapshot {
@@ -44,8 +44,7 @@ export interface MigrationCounts {
 }
 
 const key = (...parts: unknown[]) => parts.map((part) => idOf(part) || String(part ?? '')).join('\u0000');
-const UNKNOWN_CREATED_AT = '1970-01-01T00:00:00.000Z';
-const migrationCreatedAt = (value?: string): string => value || UNKNOWN_CREATED_AT;
+const migrationCreatedAt = (value?: string): Date => new Date(value || 0);
 
 export interface MigrationOptions {
   /** Count what would be copied and write nothing. */
@@ -69,9 +68,9 @@ export async function migrateLegacySafetySnapshot(
     SafetyMuteShape.select((row) => [row.mutedBy, row.muted, row.createdAt]) as Promise<any[]>,
     ContentMuteShape.select((row) => [row.mutedBy, row.mutedLabel]) as Promise<any[]>,
   ]);
-  const reportKeys = new Set(reports.map((row) => key(row.reportedBy, row.target, row.createdAt)));
-  const blockKeys = new Set(blocks.map((row) => key(row.blockedBy, row.blocked, row.createdAt)));
-  const muteKeys = new Set(mutes.map((row) => key(row.mutedBy, row.muted, row.createdAt)));
+  const reportKeys = new Set(reports.map((row) => key(row.reportedBy, row.target, isoDate(row.createdAt))));
+  const blockKeys = new Set(blocks.map((row) => key(row.blockedBy, row.blocked, isoDate(row.createdAt))));
+  const muteKeys = new Set(mutes.map((row) => key(row.mutedBy, row.muted, isoDate(row.createdAt))));
   const contentMuteKeys = new Set(contentMutes.map((row) => key(row.mutedBy, row.mutedLabel)));
 
   for (const row of snapshot.reports ?? []) {
@@ -81,7 +80,7 @@ export async function migrateLegacySafetySnapshot(
     // A stable fallback is required for rerun safety. Using the current time here
     // would create a fresh record on every migration run for undated legacy rows.
     const createdAt = migrationCreatedAt(row.createdAt);
-    const dedupe = key(reporterId, targetId, createdAt);
+    const dedupe = key(reporterId, targetId, isoDate(createdAt));
     if (reportKeys.has(dedupe)) { counts.skipped += 1; continue; }
     const reason = canonicalReportReason(row.reasonCode);
     if (write) await SafetyReportShape.create({
@@ -94,7 +93,7 @@ export async function migrateLegacySafetySnapshot(
       createdAt,
       reportStatus: (row.reportStatus || 'open') as ReportStatus,
       ...(row.resolvedBy ? { resolvedBy: { id: idOf(row.resolvedBy) } } : {}),
-      ...(row.resolvedAt ? { resolvedAt: row.resolvedAt } : {}),
+      ...(row.resolvedAt ? { resolvedAt: new Date(row.resolvedAt) } : {}),
       ...(row.resolution ? { resolution: row.resolution as ReportResolution } : {}),
       ...(row.legalHold || reason === 'childSafety' ? { legalHold: true } : {}),
     } as any);
@@ -107,7 +106,7 @@ export async function migrateLegacySafetySnapshot(
     const blockedId = idOf(row.blocked);
     if (!blockerId || !blockedId) { counts.skipped += 1; continue; }
     const createdAt = migrationCreatedAt(row.createdAt);
-    const dedupe = key(blockerId, blockedId, createdAt);
+    const dedupe = key(blockerId, blockedId, isoDate(createdAt));
     if (blockKeys.has(dedupe)) { counts.skipped += 1; continue; }
     if (write) await SafetyBlockShape.create({
       blockedBy: { id: blockerId }, blocked: { id: blockedId }, createdAt,
@@ -123,12 +122,12 @@ export async function migrateLegacySafetySnapshot(
     const subjectId = idOf(row.muted);
     if (!viewerId || !subjectId) { counts.skipped += 1; continue; }
     const createdAt = migrationCreatedAt(row.createdAt);
-    const dedupe = key(viewerId, subjectId, createdAt);
+    const dedupe = key(viewerId, subjectId, isoDate(createdAt));
     if (muteKeys.has(dedupe)) { counts.skipped += 1; continue; }
     if (write) await SafetyMuteShape.create({
       mutedBy: { id: viewerId }, muted: { id: subjectId }, createdAt,
       active: row.active !== false,
-      ...(row.until ? { until: row.until } : {}),
+      ...(row.until ? { until: new Date(row.until) } : {}),
     } as any);
     muteKeys.add(dedupe);
     counts.mutes += 1;
